@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CareRoute — Where do we go right now?</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
+
+  :root{
+    --night:#0E1B2C;
+    --surface:#16283E;
+    --surface-2:#1D3450;
+    --line:#27405E;
+    --ink:#EAF2F8;
+    --muted:#8FA6BC;
+    --go:#4FD1A5;
+    --go-deep:#0E3B2E;
+    --amber:#F5B65C;
+    --urgent:#FF6B5E;
+    --urgent-deep:#3A1512;
+    --radius:16px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background:#081221;
+    font-family:'Manrope',system-ui,-apple-system,sans-serif;
+    color:var(--ink);
+    display:flex;align-items:center;justify-content:center;
+    min-height:100vh;padding:24px 12px;
+  }
+  /* phone frame on desktop, full bleed on mobile */
+  .phone{
+    width:100%;max-width:420px;height:min(860px,94vh);
+    background:var(--night);
+    border-radius:28px;overflow:hidden;
+    display:flex;flex-direction:column;
+    box-shadow:0 30px 80px rgba(0,0,0,.55), 0 0 0 1px var(--line);
+    position:relative;
+  }
+  @media (max-width:480px){
+    body{padding:0}
+    .phone{max-width:none;height:100vh;height:100dvh;border-radius:0;box-shadow:none}
+  }
+
+  /* ---------- persistent emergency bar ---------- */
+  .er-bar{
+    background:var(--urgent-deep);
+    border-bottom:1px solid rgba(255,107,94,.35);
+    padding:10px 16px;
+    display:flex;align-items:center;gap:10px;
+    flex-shrink:0;
+  }
+  .er-bar .dot{width:9px;height:9px;border-radius:50%;background:var(--urgent);flex-shrink:0;
+    animation:pulse 2s ease-in-out infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+  @media (prefers-reduced-motion: reduce){.er-bar .dot{animation:none}}
+  .er-bar p{font-size:12.5px;color:#FFCFC9;line-height:1.35;flex:1}
+  .er-bar a{
+    background:var(--urgent);color:#2A0B08;text-decoration:none;
+    font-weight:800;font-size:13px;padding:8px 14px;border-radius:10px;
+    flex-shrink:0;letter-spacing:.02em;
+  }
+
+  /* ---------- screens ---------- */
+  .stage{flex:1;overflow-y:auto;display:flex;flex-direction:column}
+  .screen{display:none;flex-direction:column;flex:1;padding:22px 20px 24px;animation:rise .28s ease}
+  .screen.active{display:flex}
+  @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  @media (prefers-reduced-motion: reduce){.screen{animation:none}}
+
+  .brand{display:flex;align-items:baseline;gap:8px;margin-bottom:6px}
+  .brand h1{font-size:17px;font-weight:800;letter-spacing:-.01em}
+  .brand span{font-size:11px;color:var(--muted);font-weight:600}
+  .q{font-size:26px;font-weight:800;line-height:1.2;letter-spacing:-.02em;margin:18px 0 4px}
+  .sub{color:var(--muted);font-size:14px;line-height:1.5;margin-bottom:22px}
+
+  .choices{display:flex;flex-direction:column;gap:10px}
+  .choice{
+    background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+    padding:16px;display:flex;align-items:center;gap:14px;cursor:pointer;
+    text-align:left;color:var(--ink);font-family:inherit;width:100%;
+    transition:border-color .15s, background .15s;
+  }
+  .choice:hover,.choice:focus-visible{border-color:var(--go);background:var(--surface-2)}
+  .choice:focus-visible{outline:2px solid var(--go);outline-offset:2px}
+  .choice .emoji{font-size:24px;width:34px;text-align:center;flex-shrink:0}
+  .choice .t{font-size:15.5px;font-weight:700}
+  .choice .d{font-size:12.5px;color:var(--muted);margin-top:2px}
+
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .grid2 .choice{flex-direction:column;align-items:flex-start;gap:8px;padding:14px}
+
+  .back{
+    background:none;border:none;color:var(--muted);font-family:inherit;font-size:13px;
+    font-weight:700;cursor:pointer;padding:6px 0;display:inline-flex;gap:6px;align-items:center;
+  }
+  .back:hover{color:var(--ink)}
+
+  /* ---------- results ---------- */
+  .loc{
+    display:flex;align-items:center;gap:8px;background:var(--surface);
+    border:1px solid var(--line);border-radius:10px;padding:8px 12px;
+    font-size:12.5px;color:var(--muted);margin-bottom:14px;width:fit-content;
+  }
+  .results-head{margin-bottom:14px}
+  .results-head .q{font-size:21px;margin:10px 0 2px}
+  .fastest-tag{
+    display:inline-block;background:var(--go-deep);color:var(--go);
+    font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;
+    padding:4px 10px;border-radius:999px;margin-bottom:8px;
+  }
+  .cards{display:flex;flex-direction:column;gap:12px;padding-bottom:8px}
+  .card{
+    background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+    padding:16px;display:flex;gap:14px;position:relative;overflow:hidden;
+  }
+  .card.best{border-color:rgba(79,209,165,.55);background:linear-gradient(180deg,rgba(79,209,165,.09),var(--surface) 55%)}
+  .rail{width:4px;border-radius:4px;flex-shrink:0;align-self:stretch}
+  .rail.virtual{background:var(--go)}
+  .rail.pharm{background:#7EC8F5}
+  .rail.uc{background:var(--amber)}
+  .rail.er{background:var(--urgent)}
+  .card .body{flex:1;min-width:0}
+  .time{
+    font-size:30px;font-weight:800;letter-spacing:-.03em;line-height:1;
+    font-variant-numeric:tabular-nums;
+  }
+  .time small{font-size:13px;font-weight:700;color:var(--muted);letter-spacing:0;margin-left:4px}
+  .kind{font-size:11px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin:8px 0 2px}
+  .name{font-size:15px;font-weight:700;line-height:1.3}
+  .meta{font-size:12.5px;color:var(--muted);margin-top:5px;line-height:1.45}
+  .meta b{color:var(--ink);font-weight:700}
+  .warn{color:var(--amber)}
+  .cta{
+    margin-top:12px;display:inline-flex;align-items:center;gap:8px;
+    background:var(--go);color:#06281D;border:none;border-radius:11px;
+    font-family:inherit;font-weight:800;font-size:14px;padding:11px 16px;cursor:pointer;
+  }
+  .cta.secondary{background:var(--surface-2);color:var(--ink);border:1px solid var(--line)}
+  .cta:focus-visible{outline:2px solid var(--go);outline-offset:2px}
+  .src{font-size:10.5px;color:#5F7690;margin-top:8px}
+
+  .foot{
+    padding:12px 20px 16px;border-top:1px solid var(--line);flex-shrink:0;
+    font-size:11px;color:#5F7690;line-height:1.5;background:var(--night);
+  }
+  .foot a{color:var(--muted)}
+
+  /* toast */
+  .toast{
+    position:absolute;left:50%;bottom:84px;transform:translateX(-50%) translateY(20px);
+    background:var(--go);color:#06281D;font-weight:800;font-size:13.5px;
+    padding:12px 18px;border-radius:12px;opacity:0;pointer-events:none;
+    transition:all .25s ease;box-shadow:0 10px 30px rgba(0,0,0,.4);white-space:nowrap;
+  }
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  .steps{display:flex;gap:6px;margin-top:auto;padding-top:20px;justify-content:center}
+  .steps i{width:22px;height:4px;border-radius:4px;background:var(--line)}
+  .steps i.on{background:var(--go)}
+</style>
+</head>
+<body>
+<div class="phone">
+
+  <!-- persistent emergency gate -->
+  <div class="er-bar" role="alert">
+    <span class="dot" aria-hidden="true"></span>
+    <p><b>Chest pain, trouble breathing, stroke signs, severe bleeding?</b> Don't wait — call now.</p>
+    <a href="tel:911">Call 911</a>
+  </div>
+
+  <div class="stage">
+
+    <!-- SCREEN 1: who -->
+    <section class="screen active" id="s-who">
+      <div class="brand"><h1>CareRoute</h1><span>Peel &amp; West GTA pilot</span></div>
+      <h2 class="q">Who needs care right now?</h2>
+      <p class="sub">We'll find the fastest safe place to be seen tonight — ER, urgent care, pharmacist, or a virtual doctor.</p>
+      <div class="choices">
+        <button class="choice" onclick="pickWho('child')"><span class="emoji">🧒</span><span><span class="t">A child</span><span class="d" style="display:block">Under 18 — we'll flag pediatric options</span></span></button>
+        <button class="choice" onclick="pickWho('adult')"><span class="emoji">🧑</span><span><span class="t">An adult</span><span class="d" style="display:block">Myself or another adult</span></span></button>
+        <button class="choice" onclick="pickWho('senior')"><span class="emoji">👵</span><span><span class="t">A senior</span><span class="d" style="display:block">We'll note mobility &amp; after-hours access</span></span></button>
+      </div>
+      <div class="steps"><i class="on"></i><i></i><i></i></div>
+    </section>
+
+    <!-- SCREEN 2: what -->
+    <section class="screen" id="s-what">
+      <button class="back" onclick="go('s-who')">← Back</button>
+      <h2 class="q">What's going on?</h2>
+      <p class="sub">Pick the closest match — this isn't a diagnosis, it just helps us rank the right kinds of care. Not sure? That's an option too.</p>
+      <div class="grid2">
+        <button class="choice" onclick="pickWhat('fever')"><span class="emoji">🌡️</span><span><span class="t">Fever / flu-like</span></span></button>
+        <button class="choice" onclick="pickWhat('injury')"><span class="emoji">🩹</span><span><span class="t">Cut or injury</span></span></button>
+        <button class="choice" onclick="pickWhat('skin')"><span class="emoji">🫧</span><span><span class="t">Rash / skin</span></span></button>
+        <button class="choice" onclick="pickWhat('eye_ear')"><span class="emoji">👁️</span><span><span class="t">Eye or ear</span></span></button>
+        <button class="choice" onclick="pickWhat('urinary')"><span class="emoji">💧</span><span><span class="t">Urinary</span></span></button>
+        <button class="choice" onclick="pickWhat('stomach')"><span class="emoji">🤢</span><span><span class="t">Stomach</span></span></button>
+        <button class="choice" onclick="pickWhat('mental')"><span class="emoji">💭</span><span><span class="t">Mental health</span></span></button>
+        <button class="choice" onclick="pickWhat('unsure')"><span class="emoji">❓</span><span><span class="t">Not sure</span></span></button>
+      </div>
+      <div class="steps"><i class="on"></i><i class="on"></i><i></i></div>
+    </section>
+
+    <!-- SCREEN 3: results -->
+    <section class="screen" id="s-results">
+      <button class="back" onclick="go('s-what')">← Change symptoms</button>
+      <div class="results-head">
+        <div class="loc">📍 Near Brampton — L6Y · <u style="cursor:pointer">change</u></div>
+        <h2 class="q" id="r-title">Fastest ways to be seen</h2>
+        <p class="sub" id="r-sub" style="margin-bottom:0"></p>
+      </div>
+      <div class="cards" id="cards"></div>
+      <p class="src">Wait times as posted by each hospital · refreshed 15 min ago · clinic hours phone-verified this week. Times are estimates to first assessment — triage severity always comes first.</p>
+    </section>
+
+  </div>
+
+  <div class="toast" id="toast">Request sent — the clinic will text you back</div>
+
+  <div class="foot">
+    CareRoute is an independent information service, not medical advice, and isn't affiliated with any hospital. For free 24/7 nurse advice call <a href="tel:811">811</a>. In an emergency call 911.
+  </div>
+</div>
+
+<script>
+  let who = 'adult';
+  const $ = id => document.getElementById(id);
+
+  function go(id){
+    document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+    $(id).classList.add('active');
+    document.querySelector('.stage').scrollTop = 0;
+  }
+  function pickWho(w){ who = w; go('s-what'); }
+
+  // ---- mock live data (in production: scraped hospital feeds + phone-verified clinic DB) ----
+  const options = {
+    virtual: { kind:'Virtual doctor · OHIP-covered', rail:'virtual', time:20, unit:'min',
+      name:'Partner virtual clinic — Ontario-licensed MDs',
+      meta:'Prescriptions sent to your pharmacy · <b>open 24/7</b> · free with health card',
+      cta:'Start virtual visit', src:'Partner · avg. queue right now' },
+    pharm: { kind:'Pharmacist · no appointment', rail:'pharm', time:15, unit:'min',
+      name:'Shoppers Drug Mart — Main St S (open until 12am)',
+      meta:'Ontario pharmacists can <b>assess &amp; prescribe</b> for this on the spot · free with health card',
+      cta:'Get directions', src:'Hours phone-verified Tuesday' },
+    uc: { kind:'Urgent care centre', rail:'uc', time:55, unit:'min',
+      name:'Peel Memorial — Urgent Care Centre',
+      meta:'Open 24/7 · treats non-life-threatening illness &amp; injury · X-ray on site · 4.1 km',
+      cta:'Get directions', src:'Posted by William Osler Health System' },
+    wic: { kind:'Walk-in clinic', rail:'uc', time:40, unit:'min',
+      name:'Queen St. After-Hours Clinic (accepting until 10:30pm)',
+      meta:'<b>Confirmed accepting patients tonight</b> · 2.3 km · free with health card',
+      cta:'Hold my spot', src:'Phone-verified today 6:05pm', toast:true },
+    er: { kind:'Emergency department', rail:'er', time:3.6, unit:'hr',
+      name:'Brampton Civic Hospital — ER',
+      meta:'Full emergency care, 24/7 · 5.2 km · <span class="warn">high volume tonight</span>',
+      cta:'Get directions', ctaStyle:'secondary', src:'Posted by William Osler Health System · 15 min ago' },
+    er2: { kind:'Emergency department', rail:'er', time:2.4, unit:'hr',
+      name:'Credit Valley Hospital — ER (Mississauga)',
+      meta:'Full emergency care, 24/7 · 11.8 km · shorter posted wait than Brampton Civic tonight',
+      cta:'Get directions', ctaStyle:'secondary', src:'Posted by Trillium Health Partners · 15 min ago' },
+    crisis: { kind:'Crisis support · free, 24/7', rail:'virtual', time:0, unit:'now',
+      name:'988 Suicide Crisis Helpline · Peel Crisis Line',
+      meta:'Talk or text with a trained responder immediately · no wait, no health card needed',
+      cta:'Call 988', src:'Government of Canada service' },
+    nurse: { kind:'Nurse advice line · free, 24/7', rail:'virtual', time:10, unit:'min',
+      name:'Health811 — talk to a registered nurse',
+      meta:'They\'ll help you decide the right level of care · free, no health card needed',
+      cta:'Call 811', src:'Government of Ontario service' }
+  };
+
+  // which options, in order, per category
+  const routes = {
+    fever:   ['virtual','wic','uc','er'],
+    injury:  ['uc','wic','er2','er'],
+    skin:    ['pharm','virtual','wic','uc'],
+    eye_ear: ['pharm','virtual','wic','uc'],
+    urinary: ['pharm','virtual','wic','uc'],
+    stomach: ['virtual','wic','uc','er'],
+    mental:  ['crisis','virtual','er'],
+    unsure:  ['nurse','virtual','wic','er']
+  };
+  const subs = {
+    fever:'Most fevers can be assessed without an ER. Ranked fastest-first for tonight:',
+    injury:'For sprains, cuts and minor breaks, urgent care is usually faster than the ER:',
+    skin:'Ontario pharmacists can prescribe for many skin conditions on the spot:',
+    eye_ear:'Pink eye and ear complaints are often treatable at a pharmacy tonight:',
+    urinary:'UTIs are one of 22 conditions pharmacists can treat — no appointment needed:',
+    stomach:'Ranked fastest-first. If there\'s severe pain or blood, choose the ER:',
+    mental:'You\'re not alone tonight. Immediate support comes first:',
+    unsure:'A free nurse line can help you choose in a few minutes:'
+  };
+
+  function pickWhat(cat){
+    const list = routes[cat];
+    $('r-sub').innerHTML = subs[cat];
+    const wrap = $('cards');
+    wrap.innerHTML = '';
+    list.forEach((key,i)=>{
+      const o = options[key];
+      // small pediatric / senior context tweaks
+      let extra = '';
+      if(who==='child' && key==='er') extra = ' · <b>McMaster Children\'s (Hamilton)</b> is the nearest pediatric ER';
+      if(who==='senior' && (key==='uc'||key==='wic')) extra = ' · wheelchair-accessible entrance';
+      const timeHtml = o.unit==='now'
+        ? `<div class="time">Now<small>no wait</small></div>`
+        : `<div class="time">~${o.time}<small>${o.unit}${o.unit==='hr'?' wait':''}</small></div>`;
+      wrap.insertAdjacentHTML('beforeend', `
+        <div class="card ${i===0?'best':''}">
+          <div class="rail ${o.rail}"></div>
+          <div class="body">
+            ${i===0?'<span class="fastest-tag">Fastest way to be seen</span>':''}
+            ${timeHtml}
+            <div class="kind">${o.kind}</div>
+            <div class="name">${o.name}</div>
+            <div class="meta">${o.meta}${extra}</div>
+            <button class="cta ${o.ctaStyle||''}" onclick="act(${o.toast?'true':'false'})">${o.cta}</button>
+            <div class="src">${o.src}</div>
+          </div>
+        </div>`);
+    });
+    go('s-results');
+  }
+
+  function act(showToast){
+    if(showToast){
+      const t = $('toast');
+      t.classList.add('show');
+      setTimeout(()=>t.classList.remove('show'), 2600);
+    }
+  }
+</script>
+</body>
+</html>

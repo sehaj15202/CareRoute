@@ -1,0 +1,17 @@
+{
+  "name": "CareRoute — Where do we go right now?",
+  "short_name": "CareRoute",
+  "description": "Find the fastest safe place to be seen tonight — ER, urgent care, pharmacist, or a virtual doctor.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#081221",
+  "theme_color": "#0E1B2C",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
